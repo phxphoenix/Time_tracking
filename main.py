@@ -19,12 +19,24 @@ from database import engine, SessionLocal
 app = FastAPI(title="TimeTracker Pro API", version="2.0.0")
 DB_INIT_ERROR: Optional[str] = None
 
+_configured_origins = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+_allowed_origins = _configured_origins or [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -54,41 +66,53 @@ def init_db():
         except Exception:
             db.rollback()
 
-    # 2. Tworzenie domyślnego użytkownika phx (odporne na wyścigi równoległych instancji Serverless)
-    phx_user = (
-        db.query(models.User)
-        .filter(
-            (models.User.username == "phx")
-            | (models.User.email == "admin@example.com")
-        )
-        .first()
-    )
-    if not phx_user:
-        try:
-            hashed = auth.get_password_hash("REDACTED_ENV_PASSWORD")
-            phx_user = models.User(
-                username="phx",
-                email="admin@example.com",
-                hashed_password=hashed,
-            )
-            db.add(phx_user)
-            db.commit()
-            db.refresh(phx_user)
-        except Exception:
-            db.rollback()
-            phx_user = (
-                db.query(models.User)
-                .filter(
-                    (models.User.username == "phx")
-                    | (models.User.email == "admin@example.com")
-                )
-                .first()
-            )
+    # 2. Opcjonalny bootstrap konta administratora ze zmiennych środowiskowych (zero zahardkodowanych haseł)
+    init_username = os.environ.get("INITIAL_ADMIN_USERNAME", "").strip()
+    init_email = os.environ.get("INITIAL_ADMIN_EMAIL", "").strip()
+    init_password = os.environ.get("INITIAL_ADMIN_PASSWORD", "").strip()
 
-    # 3. Migracja osieroconych wpisów czasu do phx
-    if phx_user:
+    admin_user = None
+    if init_username and init_email and init_password:
+        admin_user = (
+            db.query(models.User)
+            .filter(
+                (models.User.username == init_username)
+                | (models.User.email == init_email)
+            )
+            .first()
+        )
+        if not admin_user:
+            try:
+                hashed = auth.get_password_hash(init_password)
+                admin_user = models.User(
+                    username=init_username,
+                    email=init_email,
+                    hashed_password=hashed,
+                )
+                db.add(admin_user)
+                db.commit()
+                db.refresh(admin_user)
+            except Exception:
+                db.rollback()
+                admin_user = (
+                    db.query(models.User)
+                    .filter(
+                        (models.User.username == init_username)
+                        | (models.User.email == init_email)
+                    )
+                    .first()
+                )
+
+    if not admin_user:
+        admin_user = db.query(models.User).order_by(models.User.id.asc()).first()
+
+    # 3. Migracja osieroconych wpisów czasu do pierwszego konta administratora
+    if admin_user:
         try:
-            db.execute(text(f"UPDATE time_entries SET user_id = {phx_user.id} WHERE user_id IS NULL"))
+            db.execute(
+                text("UPDATE time_entries SET user_id = :uid WHERE user_id IS NULL"),
+                {"uid": admin_user.id},
+            )
             db.commit()
         except Exception:
             db.rollback()
@@ -114,7 +138,10 @@ def init_db():
     # 5. Migracja Tasków do domyślnego procesu jeśli nie mają przypisania
     if p1:
         try:
-            db.execute(text(f"UPDATE tasks SET process_id = {p1.id} WHERE process_id IS NULL"))
+            db.execute(
+                text("UPDATE tasks SET process_id = :pid WHERE process_id IS NULL"),
+                {"pid": p1.id},
+            )
             db.commit()
         except Exception:
             db.rollback()

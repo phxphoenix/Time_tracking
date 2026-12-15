@@ -26,7 +26,7 @@ def client():
 
     # Create initial admin user
     admin_user = models.User(
-        username="phx",
+        username="admin",
         email="admin@example.com",
         hashed_password=auth.get_password_hash("testpass123"),
     )
@@ -48,7 +48,7 @@ def client():
     models.Base.metadata.drop_all(bind=engine)
 
 
-def get_auth_headers(client: TestClient, username="phx", password="testpass123"):
+def get_auth_headers(client: TestClient, username="admin", password="testpass123"):
     res = client.post(
         "/api/auth/token",
         data={"username": username, "password": password},
@@ -68,7 +68,7 @@ def test_authentication_flow(client: TestClient):
     # Invalid password
     bad_res = client.post(
         "/api/auth/token",
-        data={"username": "phx", "password": "wrongpassword"},
+        data={"username": "admin", "password": "wrongpassword"},
     )
     assert bad_res.status_code == 401
 
@@ -77,16 +77,16 @@ def test_authentication_flow(client: TestClient):
     assert unauth_res.status_code == 401
 
     # Valid login by username
-    headers, _ = get_auth_headers(client, "phx", "testpass123")
+    headers, _ = get_auth_headers(client, "admin", "testpass123")
     me_res = client.get("/api/me", headers=headers)
     assert me_res.status_code == 200
-    assert me_res.json()["username"] == "phx"
+    assert me_res.json()["username"] == "admin"
 
     # Valid login by email
     headers_email, _ = get_auth_headers(client, "admin@example.com", "testpass123")
     me_res2 = client.get("/api/me", headers=headers_email)
     assert me_res2.status_code == 200
-    assert me_res2.json()["username"] == "phx"
+    assert me_res2.json()["username"] == "admin"
 
 
 def test_users_crud(client: TestClient):
@@ -213,7 +213,7 @@ def test_tasks_and_isolated_subprocess_completion(client: TestClient):
     task_a = t_a_res.json()
     assert task_a["numeric_id"] == 1001
     assert len(task_a["users"]) == 1
-    assert task_a["users"][0]["username"] == "phx"
+    assert task_a["users"][0]["username"] == "admin"
 
     # Duplicate numeric_id should return 400
     dup_task = client.post(
@@ -322,7 +322,7 @@ def test_time_allocation_timetable_and_reports(client: TestClient):
     csv_res = client.get(f"/api/report/csv?token={token}")
     assert csv_res.status_code == 200
     assert "TaskID,TaskName,Proces,Subprocess,User,TimeAllocated(s),Start,Stop" in csv_res.text
-    assert "500,Audyt bezpieczeństwa,Klient VIP,Konsultacje,phx" in csv_res.text
+    assert "500,Audyt bezpieczeństwa,Klient VIP,Konsultacje,admin" in csv_res.text
 
     # Delete one time entry and verify remaining is 1
     entry_id_to_del = entries[0]["id"]
@@ -350,7 +350,7 @@ def test_user_assignment_and_cascade_cleanup(client: TestClient):
         headers=headers,
     ).json()
 
-    # Create task assigned only to phx initially
+    # Create task assigned only to admin initially
     task = client.post(
         "/api/tasks",
         json={"numeric_id": 777, "name": "Kampania Q4", "process_id": proc["id"]},

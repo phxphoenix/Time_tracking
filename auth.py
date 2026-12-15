@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -8,7 +9,24 @@ from sqlalchemy.orm import Session
 import models, schemas
 from database import SessionLocal
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "REDACTED_ENV_JWT_SECRET")
+
+def _resolve_secret_key() -> str:
+    configured = os.environ.get("SECRET_KEY", "").strip()
+    if configured:
+        return configured
+    is_prod = bool(
+        os.environ.get("VERCEL")
+        or os.environ.get("RENDER")
+        or os.environ.get("ENV", "").lower() == "production"
+    )
+    if is_prod:
+        raise RuntimeError(
+            "SECRET_KEY environment variable must be configured in production."
+        )
+    return secrets.token_hex(32)
+
+
+SECRET_KEY = _resolve_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7 # 7 dni
 

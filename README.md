@@ -163,10 +163,10 @@ Aplikacja jest w pełni skonfigurowana pod błyskawiczny hosting Serverless na *
 2. Wybierz repozytorium **`phxphoenix/Time_tracking`** i kliknij **Import**.
 3. **Baza danych (Trwały PostgreSQL za darmo)**:
    * W panelu projektu na Vercel przejdź do zakładki **Storage** $\rightarrow$ **Create Database** $\rightarrow$ wybierz darmowy **Neon Postgres** (lub **Supabase**). Vercel automatycznie doda zmienną `DATABASE_URL` (lub `POSTGRES_URL`) do Twojego projektu.
-   * Alternatywnie możesz w zakładce **Settings $\rightarrow$ Environment Variables** ręcznie wkleić zmienną `DATABASE_URL` z zewnętrznej bazy Neon.tech / Supabase oraz własny `SECRET_KEY`.
+   * Alternatywnie możesz w zakładce **Settings $\rightarrow$ Environment Variables** ręcznie ustawić `DATABASE_URL` (Neon.tech / Supabase), wymagany w produkcji `SECRET_KEY` (losowy ciąg min. 32 bajtów hex) oraz opcjonalne zmienne pierwszego konta administratora (`INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`) i `CORS_ORIGINS`.
 4. Kliknij **Deploy** – aplikacja będzie dostępna pod adresem `https://time-tracking-<twoja-nazwa>.vercel.app`.
 
 ### Alternatywne wdrożenie (Render.com)
 * **Build Command**: `pip install -r requirements.txt`
 * **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-* **Zmienne środowiskowe**: `DATABASE_URL`, `SECRET_KEY`.
+* **Zmienne środowiskowe**: `DATABASE_URL`, `SECRET_KEY` (wymagany w produkcji), opcjonalnie `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`, `CORS_ORIGINS`.
